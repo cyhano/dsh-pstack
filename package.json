@@ -58,6 +58,7 @@
     "release-notes:github": "node scripts/release-notes.ts --github-release",
     "overrides:check": "vpx scripts/pstack-overrides.ts --check",
     "skills:audit": "vpx scripts/manual-skills.ts",
+    "skills:screen": "vpx scripts/manual-skills.ts --screen",
     "skills:check": "vpx scripts/manual-skills.ts --check",
     "prerelease": "vp run ci",
     "release": "bash scripts/release.sh",
