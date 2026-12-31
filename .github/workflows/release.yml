@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to publish, for example v0.8.0"
+        required: true
+        type: string
 
 # Publishes with npm trusted publishing (OIDC): no NPM_TOKEN is used.
 # The trusted publisher on npmjs.com must point at this file (release.yml)
@@ -42,16 +48,18 @@ jobs:
 
       - name: Validate release inputs and resolve npm dist-tag
         id: dist-tag
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           if [ ! -s "docs/releases/${VERSION}.md" ] || [ ! -s "docs/releases/${VERSION}.zh.md" ]; then
-            echo "::error::docs/releases/${VERSION}.md or docs/releases/${VERSION}.zh.md is missing or empty on tag $GITHUB_REF_NAME"
+            echo "::error::docs/releases/${VERSION}.md or docs/releases/${VERSION}.zh.md is missing or empty on tag $RELEASE_TAG"
             exit 1
           fi
           pnpm run release-notes:check
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          TAG_VERSION="${RELEASE_TAG#v}"
           if [ "$TAG_VERSION" != "$VERSION" ]; then
-            echo "::error::Tag v$TAG_VERSION does not match package.json version $VERSION"
+            echo "::error::Tag $RELEASE_TAG does not match package.json version $VERSION"
             exit 1
           fi
           if [[ "$VERSION" == *-* ]]; then
@@ -86,11 +94,12 @@ jobs:
       - name: Create or update GitHub Release
         run: |
           pnpm run release-notes:github -- "$RUNNER_TEMP/release-body.md"
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release-body.md" --prerelease="$PRERELEASE"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-body.md" --prerelease="$PRERELEASE"
           else
-            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release-body.md" --verify-tag --prerelease="$PRERELEASE"
+            gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-body.md" --verify-tag --prerelease="$PRERELEASE"
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PRERELEASE: ${{ steps.dist-tag.outputs.prerelease }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}

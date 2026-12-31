@@ -18,6 +18,9 @@ mkdirSync(scratch, { recursive: true });
 const temporary = mkdtempSync(join(scratch, "maintenance-scripts-"));
 afterAll(() => rmSync(temporary, { recursive: true, force: true }));
 
+const RELEASE_TEST_CURRENT_VERSION = "0.7.0";
+const RELEASE_TEST_TARGET_VERSION = "0.8.0";
+
 function fixture(name: string, script: string): string {
   const root = join(temporary, name);
   mkdirSync(join(root, "scripts"), { recursive: true });
@@ -92,7 +95,7 @@ function initialiseGit(root: string): (...args: string[]) => string {
   return git;
 }
 
-function releaseIntegrationFixture(name: string): string {
+function releaseIntegrationFixture(name: string, currentVersion: string): string {
   const root = releaseFixture(name);
   mkdirSync(join(root, "docs"), { recursive: true });
   mkdirSync(join(root, "native"), { recursive: true });
@@ -123,7 +126,11 @@ function releaseIntegrationFixture(name: string): string {
     join(repository, "native", "upstream.lock.json"),
     join(root, "native", "upstream.lock.json"),
   );
-  copyFileSync(join(repository, "package.json"), join(root, "package.json"));
+  const packagePath = join(root, "package.json");
+  copyFileSync(join(repository, "package.json"), packagePath);
+  const packageJson = JSON.parse(readFileSync(packagePath, "utf8")) as { version: string };
+  packageJson.version = currentVersion;
+  writeFileSync(packagePath, JSON.stringify(packageJson));
   return root;
 }
 
@@ -135,12 +142,12 @@ describe("maintenance scripts", () => {
   ])(
     "ships the committed release notes archive without a cleanup commit ($mode)",
     ({ mode, flags, tagged, pushed }) => {
-      const root = releaseIntegrationFixture(`release-${mode}`);
+      const root = releaseIntegrationFixture(`release-${mode}`, RELEASE_TEST_CURRENT_VERSION);
       const remote = join(temporary, `remote-${mode}.git`);
       const git = initialiseGit(root);
-      writeReleaseNotes(root, "0.8.0");
+      writeReleaseNotes(root, RELEASE_TEST_TARGET_VERSION);
       git("add", ".");
-      git("commit", "-qm", "docs: prepare 0.8.0 notes");
+      git("commit", "-qm", `docs: prepare ${RELEASE_TEST_TARGET_VERSION} notes`);
       git("init", "-q", "--bare", remote);
       git("remote", "add", "origin", remote);
       git("push", "-qu", "origin", "main");
@@ -167,26 +174,44 @@ describe("maintenance scripts", () => {
       );
       if (result.status !== 0) throw new Error(result.stdout + result.stderr);
       expect(result.status).toBe(0);
-      expect(existsSync(join(root, "docs", "releases", "0.8.0.md"))).toBe(true);
-      expect(readFileSync(join(root, "docs", "releases", "0.8.0.zh.md"), "utf8")).toBe(
-        RELEASE_NOTES_ZH,
+      expect(existsSync(join(root, "docs", "releases", `${RELEASE_TEST_TARGET_VERSION}.md`))).toBe(
+        true,
       );
+      expect(
+        readFileSync(
+          join(root, "docs", "releases", `${RELEASE_TEST_TARGET_VERSION}.zh.md`),
+          "utf8",
+        ),
+      ).toBe(RELEASE_NOTES_ZH);
       const head = git("rev-parse", "HEAD");
       if (tagged) {
-        expect(git("rev-parse", "v0.8.0^{commit}")).toBe(head);
-        expect(git("show", "v0.8.0:docs/releases/0.8.0.md")).toContain("A focused release.");
+        expect(git("rev-parse", `v${RELEASE_TEST_TARGET_VERSION}^{commit}`)).toBe(head);
+        expect(
+          git(
+            "show",
+            `v${RELEASE_TEST_TARGET_VERSION}:docs/releases/${RELEASE_TEST_TARGET_VERSION}.md`,
+          ),
+        ).toContain("A focused release.");
         expect(git("log", "-1", "--format=%s")).not.toContain("remove released notes");
       } else {
-        const tag = spawnSync("git", ["rev-parse", "--verify", "--quiet", "v0.8.0^{commit}"], {
-          cwd: root,
-          encoding: "utf8",
-        });
+        const tag = spawnSync(
+          "git",
+          ["rev-parse", "--verify", "--quiet", `v${RELEASE_TEST_TARGET_VERSION}^{commit}`],
+          { cwd: root, encoding: "utf8" },
+        );
         expect(tag.status).not.toBe(0);
       }
       const remoteHead = git("--git-dir", remote, "rev-parse", "refs/heads/main");
       expect(remoteHead).toBe(pushed ? head : before);
       if (pushed) {
-        expect(git("--git-dir", remote, "rev-parse", "refs/tags/v0.8.0^{commit}")).toBe(head);
+        expect(
+          git(
+            "--git-dir",
+            remote,
+            "rev-parse",
+            `refs/tags/v${RELEASE_TEST_TARGET_VERSION}^{commit}`,
+          ),
+        ).toBe(head);
       }
     },
   );
@@ -290,12 +315,12 @@ describe("maintenance scripts", () => {
   });
 
   it("dry-run runs the release gates and changes no files, commits, tags, or remote refs", () => {
-    const root = releaseIntegrationFixture("release-dry-run");
+    const root = releaseIntegrationFixture("release-dry-run", RELEASE_TEST_CURRENT_VERSION);
     const remote = join(temporary, "remote-dry-run.git");
     const git = initialiseGit(root);
-    writeReleaseNotes(root, "0.8.0");
+    writeReleaseNotes(root, RELEASE_TEST_TARGET_VERSION);
     git("add", ".");
-    git("commit", "-qm", "docs: prepare 0.8.0 notes");
+    git("commit", "-qm", `docs: prepare ${RELEASE_TEST_TARGET_VERSION} notes`);
     git("init", "-q", "--bare", remote);
     git("remote", "add", "origin", remote);
     git("push", "-qu", "origin", "main");
@@ -314,9 +339,11 @@ describe("maintenance scripts", () => {
       encoding: "utf8",
     });
     expect(result.status, result.stdout + result.stderr).toBe(0);
-    expect(result.stdout).toContain("Dry run: 0.7.0 -> 0.8.0");
+    expect(result.stdout).toContain(
+      `Dry run: ${RELEASE_TEST_CURRENT_VERSION} -> ${RELEASE_TEST_TARGET_VERSION}`,
+    );
     expect(result.stdout).toContain("compatibility group");
-    expect(result.stdout).toContain("tag: v0.8.0");
+    expect(result.stdout).toContain(`tag: v${RELEASE_TEST_TARGET_VERSION}`);
     expect(result.stdout).toContain("push: yes");
 
     expect(git("rev-parse", "HEAD")).toBe(beforeHead);

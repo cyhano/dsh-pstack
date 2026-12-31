@@ -8,6 +8,7 @@ import {
   buildGithubReleaseBody,
   checkReleaseNotesArchive,
   pendingReleaseVersion,
+  readPackageVersion,
 } from "../scripts/lib/release-notes.ts";
 
 const ROOT = join(process.cwd(), ".tmp", "release-notes-script-tests");
@@ -104,6 +105,7 @@ describe("release notes scripts", () => {
     expect(check.stdout).toContain("Release notes OK");
 
     const output = join(ROOT, `runner-release-body-${seq++}.md`);
+    const version = readPackageVersion(process.cwd());
     const gh = spawnSync("pnpm", ["run", "release-notes:github", "--", output], {
       cwd: process.cwd(),
       encoding: "utf8",
@@ -111,7 +113,7 @@ describe("release notes scripts", () => {
     });
     expect(gh.status, gh.stderr).toBe(0);
     expect(readFileSync(output, "utf8")).toContain(
-      "https://github.com/l246804/dsh-pstack/blob/v0.7.0/",
+      `https://github.com/l246804/dsh-pstack/blob/v${version}/`,
     );
   });
 
