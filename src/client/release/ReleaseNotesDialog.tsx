@@ -322,7 +322,6 @@ export function ReleaseNotesDialog(props: ReleaseNotesDialogProps): ReactElement
       closeLabel={t("close")}
       onClose={closeLater}
       className="pstack-release-modal"
-      contentClassName="pstack-release-modal-content"
       footer={
         <div className="pstack-release-footer">
           <a
@@ -349,7 +348,7 @@ export function ReleaseNotesDialog(props: ReleaseNotesDialogProps): ReactElement
         </div>
       }
     >
-      <div className="pstack-release-dialog-body">
+      <div className="pstack-stack">
         {ackError !== null ? (
           <Notice tone="error">{t("ackFailed", { message: ackError })}</Notice>
         ) : null}
