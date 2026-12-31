@@ -1,5 +1,6 @@
 /** Browser entry for dsh-pstack: the bundle configuration page and conversation controls. */
 
+import { ICON_SYMBOLS } from "@deepseek-ai/dsh-client-ui-primitives/client";
 import type { Context } from "@deepseek-ai/cordis";
 import type { ClientRemote, RemoteResult } from "@deepseek-ai/dsh-api-remotes/client";
 import type {} from "@deepseek-ai/dsh-client-locale/client";
@@ -24,6 +25,7 @@ import { PotetoModeToggle } from "./components/PotetoModeToggle.tsx";
 import { publishPotetoMode } from "./lib/poteto-mode.ts";
 import css from "./lib/styles.css?inline";
 import { PotetoModeBadge } from "./components/PotetoModeBadge.tsx";
+import { PotetoModeIndicator } from "./components/PotetoModeIndicator.tsx";
 import { ManualSkillPicker } from "./components/ManualSkillPicker.tsx";
 import { showToast } from "./lib/toast.ts";
 import { NS, catalogs } from "./locales/index.ts";
@@ -37,8 +39,14 @@ import {
 } from "./release/ReleaseNotesDialog.tsx";
 import type { ReleaseNotesApi } from "./release/types.ts";
 
+// The mask reads alpha only; black makes the stroke opaque without a CSS color context.
+const sparkleMask = `url("data:image/svg+xml,${encodeURIComponent(
+  ICON_SYMBOLS["dsw-icon-sparkle-regular"].replaceAll("currentColor", "black"),
+)}")`;
+const cssText = css.replace("__PSTACK_SPARKLE_MASK__", () => sparkleMask);
+
 export const stylesheets = {
-  "styles.css": { text: () => css },
+  "styles.css": { text: () => cssText },
 };
 
 /** Browser services this plugin needs. `remote:pluginManager` stays optional, so roles load without it. */
@@ -343,6 +351,17 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
         inject: (sessionId: string) => injectProps(sessionId),
       },
       PotetoModeToggle,
+    ),
+  );
+  ctx.slots.inject("conversation.input.right", () =>
+    ctx.slots.register(
+      {
+        name: "conversation.input.right",
+        id: "pstack-poteto-indicator",
+        locale: NS.poteto,
+        inject: (sessionId: string) => injectProps(sessionId),
+      },
+      PotetoModeIndicator,
     ),
   );
   ctx.slots.inject("conversation.session.header.actions", () =>

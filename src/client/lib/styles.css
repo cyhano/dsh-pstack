@@ -377,6 +377,40 @@
 .pstack-poteto-badge {
   gap: 4px;
 }
+.pstack-poteto-indicator {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+/* The model selector exposes no slot for another mode's trigger highlight, so
+   reuse its anchor hook to mirror the host agent-team effort treatment: a blue
+   sparkle before the effort caption, colored like the agent-team caption.
+   Collapsing the composer hides that caption, leaving narrow layouts unchanged. */
+div:has(> [data-slot="conversation.input.right"] .pstack-poteto-indicator)
+  button[style*="--dsh-model-anchor"]
+  [class*="triggerCaption"] {
+  color: var(--dsw-alias-button-info-fill);
+}
+div:has(> [data-slot="conversation.input.right"] .pstack-poteto-indicator)
+  button[style*="--dsh-model-anchor"]
+  [class*="triggerCaption"]::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -3px;
+  background-color: currentColor;
+  --pstack-sparkle: __PSTACK_SPARKLE_MASK__;
+  -webkit-mask: var(--pstack-sparkle) center / contain no-repeat;
+  mask: var(--pstack-sparkle) center / contain no-repeat;
+}
 .pstack-poteto-info {
   position: relative;
   z-index: 1;
