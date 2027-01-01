@@ -15,7 +15,8 @@ const DEFAULT_SKILL_PATH = new URL(
 ).pathname;
 const skillPath = { current: DEFAULT_SKILL_PATH };
 
-vi.mock("../lib/paths.ts", () => ({
+vi.mock("../lib/paths.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/paths.ts")>()),
   get POTETO_MODE_SKILL_PATH() {
     return skillPath.current;
   },

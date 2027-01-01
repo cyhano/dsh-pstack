@@ -5,7 +5,7 @@ import { dirname } from "node:path";
 
 import type { SkillDefinition } from "@deepseek-ai/dsh-skill";
 
-import { POTETO_MODE_SKILL_PATH } from "../lib/paths.ts";
+import { POTETO_MODE_SKILL_NAME, POTETO_MODE_SKILL_PATH } from "../lib/paths.ts";
 
 export type WorkflowSkill = Pick<SkillDefinition, "content" | "resourceBase">;
 
@@ -13,7 +13,7 @@ export async function loadPotetoWorkflowSkill(
   getSkill: (name: string) => Promise<WorkflowSkill | undefined>,
   fallbackPath: string = POTETO_MODE_SKILL_PATH,
 ): Promise<WorkflowSkill> {
-  const skill = await getSkill("poteto-mode");
+  const skill = await getSkill(POTETO_MODE_SKILL_NAME);
   if (skill !== undefined) return skill;
   const raw = readPackagedSkill(fallbackPath);
   return {
@@ -27,16 +27,34 @@ function readPackagedSkill(path: string): string {
     return readFileSync(path, "utf8");
   } catch (error) {
     throw new Error(
-      `poteto-mode skill is not available: cannot read ${path}: ${(error as Error).message}`,
+      `${POTETO_MODE_SKILL_NAME} skill is not available: cannot read ${path}: ${(error as Error).message}`,
     );
   }
 }
 
 function stripFrontmatter(raw: string, path: string): string {
-  if (!raw.startsWith("---")) return raw.trim();
-  const closing = raw.indexOf("\n---\n", 3);
-  if (closing === -1) {
-    throw new Error(`poteto-mode skill is not available: ${path} has unterminated frontmatter`);
+  const firstLineEnd = raw.indexOf("\n");
+  if (firstLineEnd < 0 || raw.slice(0, firstLineEnd).replace(/\r$/, "") !== "---")
+    return raw.trim();
+  const bodyStart = findClosingFrontmatter(raw, firstLineEnd + 1);
+  if (bodyStart === undefined) {
+    throw new Error(
+      `${POTETO_MODE_SKILL_NAME} skill is not available: ${path} has unterminated frontmatter`,
+    );
   }
-  return raw.slice(closing + 5).trim();
+  return raw.slice(bodyStart).trim();
+}
+
+function findClosingFrontmatter(raw: string, start: number): number | undefined {
+  let lineStart = start;
+  while (lineStart <= raw.length) {
+    const nextNewline = raw.indexOf("\n", lineStart);
+    const lineEnd = nextNewline < 0 ? raw.length : nextNewline;
+    if (raw.slice(lineStart, lineEnd).replace(/\r$/, "") === "---") {
+      return nextNewline < 0 ? raw.length : nextNewline + 1;
+    }
+    if (nextNewline < 0) return undefined;
+    lineStart = nextNewline + 1;
+  }
+  return undefined;
 }
