@@ -1,10 +1,11 @@
 /** Load the poteto workflow skill: the skills registry first, the packaged file as fallback. */
 
-import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import type { SkillDefinition } from "@deepseek-ai/dsh-skill";
 
+import { describeError } from "../lib/errors.ts";
 import { POTETO_MODE_SKILL_NAME, POTETO_MODE_SKILL_PATH } from "../lib/paths.ts";
 
 export type WorkflowSkill = Pick<SkillDefinition, "content" | "resourceBase">;
@@ -15,19 +16,19 @@ export async function loadPotetoWorkflowSkill(
 ): Promise<WorkflowSkill> {
   const skill = await getSkill(POTETO_MODE_SKILL_NAME);
   if (skill !== undefined) return skill;
-  const raw = readPackagedSkill(fallbackPath);
+  const raw = await readPackagedSkill(fallbackPath);
   return {
     content: stripFrontmatter(raw, fallbackPath),
     resourceBase: { kind: "directory", path: dirname(fallbackPath) },
   };
 }
 
-function readPackagedSkill(path: string): string {
+async function readPackagedSkill(path: string): Promise<string> {
   try {
-    return readFileSync(path, "utf8");
+    return await readFile(path, "utf8");
   } catch (error) {
     throw new Error(
-      `${POTETO_MODE_SKILL_NAME} skill is not available: cannot read ${path}: ${(error as Error).message}`,
+      `${POTETO_MODE_SKILL_NAME} skill is not available: cannot read ${path}: ${describeError(error)}`,
     );
   }
 }
